@@ -52,7 +52,7 @@ Paste this into Claude Code, Codex, Cursor or any agent with a shell:
 - The same call sent again, before its answer was read, goes on with the first one.
 - A build that is up already is not uploaded again.
 
-## Processor, memory and speed
+## Trust me bro benchmarks (test it yourself)
 
 Measured in real Roblox on one PC (8 cores, 32 GB), for one client:
 
@@ -65,6 +65,8 @@ Measured in real Roblox on one PC (8 cores, 32 GB), for one client:
 From the call to being in the game takes 8 to 11 s, the next job in the same game 0.3 to 0.6 s.
 
 An agent mostly thinks, and its client waits. So 3 seconds after a job rbx holds the client to a quarter of a core, and later gives its memory back; the next call wakes it at once. Only loading a game is heavy: two clients at once took up to 3.8 cores for it. Under 3 GB of free memory no further client starts: the call says `BUSY` instead of filling your PC.
+
+**Test it yourself:** open your game in Roblox and look at `RobloxPlayerBeta.exe` in Task Manager, under *Details*, with the columns *CPU time* and *Memory (active private working set)*. Close it, send the same game a job with rbx, and look again: during the job, and a minute after it. Other numbers on your PC? [Tell us](https://github.com/foodcel/rbx/issues/new).
 
 ## The rules it keeps
 
