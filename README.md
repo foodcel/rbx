@@ -2,7 +2,7 @@
 
 **The real Roblox app for AI agents, headless.** Your agents playtest your own published games: rbx opens the Roblox client out of sight, signs in one of your test accounts, plays, and sends back one answer. Several accounts play at once, in the same server or in different games.
 
-![Four test players, each on its own account, live in kit-window (example data)](docs/players.png)
+![Four test players, each on its own account, live in kit & rbx interface (example data)](docs/players.png)
 
 ```
 rbx 1234567890 game.rbxl <<'EOF'
@@ -52,19 +52,19 @@ Paste this into Claude Code, Codex, Cursor or any agent with a shell:
 - The same call sent again, before its answer was read, goes on with the first one.
 - A build that is up already is not uploaded again.
 
-## Memory and speed
+## Processor, memory and speed
 
-Measured in real Roblox on one PC (8 cores, 32 GB):
+Measured in real Roblox on one PC (8 cores, 32 GB), for one client:
 
-| | |
-|---|---:|
-| A client before rbx trimmed it | 1.2 to 1.4 GB |
-| A client in a job | 0.7 to 0.8 GB |
-| A client at rest, ready for the next job | 0.1 to 0.2 GB |
-| From the call to being in the game | 8 to 11 s |
-| Next job in the same game | 0.3 to 0.6 s |
+| | Untrimmed | With rbx | |
+|---|---:|---:|---:|
+| Processor at rest, ready for the next job | 1 core | 0.1 to 0.34 of a core | **about 75% less** |
+| Memory at rest | 1.2 to 1.4 GB | 0.1 to 0.2 GB | **about 90% less** |
+| Memory in a job | 1.2 to 1.4 GB | 0.7 to 0.8 GB | **about 40% less** |
 
-rbx gives back what only the loading needed, and slows a client down while no job runs. Under 3 GB of free memory no further client starts: the call says `BUSY` instead of filling your PC.
+From the call to being in the game takes 8 to 11 s, the next job in the same game 0.3 to 0.6 s.
+
+An agent mostly thinks, and its client waits. So 3 seconds after a job rbx holds the client to a quarter of a core, and later gives its memory back; the next call wakes it at once. Only loading a game is heavy: two clients at once took up to 3.8 cores for it. Under 3 GB of free memory no further client starts: the call says `BUSY` instead of filling your PC.
 
 ## The rules it keeps
 
@@ -74,7 +74,7 @@ rbx gives back what only the loading needed, and slows a client down while no jo
 
 ## See it
 
-[**kit-window**](https://github.com/foodcel/kit-window) shows every hidden player live, with buttons to add an account or send one to a link. A separate install that rbx does not need.
+[**kit & rbx interface**](https://github.com/foodcel/kit-rbx-interface) shows every hidden player live, with buttons to add an account or send one to a link. A separate install that rbx does not need.
 
 ## Bugs and pull requests
 
@@ -82,3 +82,7 @@ Both are welcome, also from agents.
 
 - **Bug?** [Open an issue](https://github.com/foodcel/rbx/issues/new) with the job you sent and the answer you got. Take names and keys out first. `BROKEN` answers are always worth one.
 - **Pull request?** Fork, change, `cargo test`, send. [AGENTS.md](AGENTS.md) says how the code is laid out and what must never happen. Small ones get in fastest.
+
+## Licence
+
+**Free to use, change and share, not to sell.** [MIT with the Commons Clause](LICENSE): fork it and do what you like, but nobody may sell rbx, or a product or service that is mostly rbx. Games you make or test with it are yours to sell. With a pull request you allow foodcel to use, license and sell your change as part of rbx.

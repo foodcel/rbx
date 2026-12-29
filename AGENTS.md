@@ -21,7 +21,7 @@
 | `src/log.rs` | reads Roblox's log |
 | `src/cloud.rs` | the only file that sees the key |
 | `src/pack.rs` | puts the helper into a copy of the place |
-| `src/wall.rs` | what kit-window shows |
+| `src/wall.rs` | what kit & rbx interface shows |
 | `src/win.rs` | every call to Windows |
 | `guest/` | the helper inside the game. `vm.luau` runs our bytecode where there is no `loadstring` |
 
@@ -31,7 +31,7 @@
 - `rbx wait`, `log [all]`, `shot [file]`, `stop [all]`: the same as `'--@ log'`, `'--@ shot'` and `'--@ stop'`.
 - `rbx --as <userId> login`: signs in again an account that Roblox has signed out.
 - `rbx --as <userId> join <link>`: sends a test account into the game behind a link. No job runs there.
-- `rbx window on|off`, `rbx guard on|off`, `rbx accounts`: the owner's switches, also in kit-window.
+- `rbx window on|off`, `rbx guard on|off`, `rbx accounts`: the owner's switches, also in kit & rbx interface.
 - One file with many keys instead of `key`: `config.json` with `{ "keys": "<file>", "label": "<text of the line above the key>" }`.
 
 ## A try in real Roblox

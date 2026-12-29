@@ -1,5 +1,5 @@
-//! What kit-window's page "Roblox Player" shows of the hidden players: who plays what, and a fresh picture of each. The host writes it, for a folder that
-//! the page looks at once a second; its `player.md` (foodcel/kit-window) says what the files mean. Beside them, in `days/`, one line for each job that is over.
+//! What the page "Roblox Player" of kit & rbx interface shows of the hidden players: who plays what, and a fresh picture of each. The host writes it, for a folder that
+//! the page looks at once a second; its `player.md` (foodcel/kit-rbx-interface) says what the files mean. Beside them, in `days/`, one line for each job that is over.
 //! Nothing here is needed for a game: whatever fails is left out.
 
 use crate::answer::{Answer, cut};
