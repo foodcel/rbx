@@ -1,0 +1,15 @@
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Left out: the tests that open programs on a hidden desktop, which GitHub's machines do not draw. Run those on a PC: cargo test
+      - run: cargo test --locked -- --skip by_a_link_in_his_window --skip a_host_for_all_players --skip his_app_starts_itself_anew --skip his_login_stays_whole --skip one_client_cannot_speak_for_another --skip closed_logs_do_not_block_testers_beside_owner --skip one_waiting_host_across_guard_toggle --skip guard_off_waits_for_a_waiting_host
+        timeout-minutes: 12

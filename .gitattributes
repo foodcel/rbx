@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.rbxl binary
+*.png binary
+*.ico binary
+*.res binary

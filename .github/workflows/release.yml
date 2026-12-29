@@ -1,0 +1,23 @@
+name: release
+# A tag like v1.0.0 becomes a release: built here from the tagged source, so nobody has to trust a file from somebody's PC.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # what is compiled here never sees the token
+      - run: cargo build --release --locked
+      - name: zip
+        shell: pwsh
+        run: Compress-Archive target/release/rbx.exe rbx-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-x86_64.zip
+      - name: publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item *.zip) --title "rbx $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file RELEASE.md --verify-tag
