@@ -673,7 +673,7 @@ fn other_build(home: &Home, now: &Now, place: u64, runs: &str) -> Result<(), Str
     if runs > up {
         app::not_up(home, place);
         return Err(format!(
-            "version {runs} is up, and not {up} that `rbx` put up: name the build to put it up again, or make the same call again to play what is up"
+            "version {runs} is up, and not {up} that `rbx` put up: make the same call again to play what is up, or, only in a private game, name the build to put it up again"
         ));
     }
     if runs < up {

@@ -234,11 +234,14 @@ fn publish(
     place: u64,
     make: impl FnOnce() -> Result<Vec<u8>, String>,
 ) -> Result<u64, String> {
-    let universe = universe(ask, place).map_err(|e| e.1)?;
+    let unknown = |(_, e): (u16, String)| {
+        format!(
+            "nothing was sent: Roblox did not say whether the game is private, and only a private one gets a build. Try again. {e}"
+        )
+    };
+    let universe = universe(ask, place).map_err(unknown)?;
     let private = || {
-        let v = ask(&format!("/cloud/v2/universes/{universe}"), None).map_err(|(_, e)| {
-            format!("nothing was sent: Roblox did not say whether the game is private, and only a private one gets a build. Try again. {e}")
-        })?;
+        let v = ask(&format!("/cloud/v2/universes/{universe}"), None).map_err(unknown)?;
         match v["visibility"].as_str() {
             Some("PRIVATE") => Ok(()),
             other => Err(format!(
@@ -402,6 +405,8 @@ mod tests {
             assert!(!calls.contains(&send.to_string()), "{calls:?}");
             assert!(done.unwrap_err().contains("did not say whether the game is private"));
         }
+        let no = publish(&|_, _| Err((503, "down".into())), 5, || panic!("packed")).unwrap_err();
+        assert!(no.contains("did not say whether the game is private"), "{no}");
         let (done, calls) = asked(["PRIVATE", "PUBLIC"]);
         assert!(done.is_err() && !calls.contains(&send.to_string()), "opened while it was packed");
     }
