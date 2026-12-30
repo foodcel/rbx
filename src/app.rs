@@ -1104,11 +1104,12 @@ pub mod tests {
             + &row(&format!("placeid:8, userid:{id}"));
         fs::write(roblox.join("logs/1_Player_before_last.log"), old).unwrap();
         sleep(Duration::from_millis(5));
+        let opened = now();
         let mut on = Now {
             token: "GGGGGGGG".into(),
             place: 4,
-            opened: now(),
-            last: now(),
+            opened,
+            last: opened,
             to: Some(To::Place(4)),
             shown: in_window(&home),
             ..Now::default()
@@ -1119,6 +1120,7 @@ pub mod tests {
             let end = Instant::now() + Duration::from_secs(10);
             play::joined(&home, &mut on, end).unwrap();
             assert!(on.done && on.log.is_some() && on.place == 4);
+            assert_eq!(on.opened, opened, "the page looks for his pictures under this number");
             win::on(SCREEN, || {
                 assert!(soon(&|| home.window().is_some_and(|w| win::has_size(w, None))), "hidden");
                 let ours = home.window().unwrap();

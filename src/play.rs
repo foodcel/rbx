@@ -638,7 +638,7 @@ pub fn joined(home: &Home, now: &mut Now, end: Instant) -> Result<(), No> {
                 // From its first row: only there it shows whose a disconnect is, the old game's or this one's
                 (now.log, now.start, now.from) = (Some(path), 0, game.offset);
                 (now.place, now.first, now.done) = (game.place, game.place, true);
-                (now.opened, now.last) = (game.joined, clock());
+                now.last = clock(); // `opened` stays: his pictures lie under that number (`wall.rs`)
                 return home.save("now.json", now).map_err(No::from);
             }
         }
