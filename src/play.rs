@@ -638,7 +638,7 @@ pub fn joined(home: &Home, now: &mut Now, end: Instant) -> Result<(), No> {
                 // From its first row: only there it shows whose a disconnect is, the old game's or this one's
                 (now.log, now.start, now.from) = (Some(path), 0, game.offset);
                 (now.place, now.first, now.done) = (game.place, game.place, true);
-                (now.opened, now.last) = (game.joined, clock());
+                now.last = clock(); // `opened` stays: his pictures lie under that number (`wall.rs`)
                 return home.save("now.json", now).map_err(No::from);
             }
         }
@@ -701,7 +701,7 @@ fn gone(game: &log::Game) -> String {
 fn no_helper(place: u64) -> String {
     format!(
         "there is no helper in it. In a private game rbx {place} game.rbxl puts it up. A public game gets none, for real players would get it, too: \
-         test the same build in a private game"
+         test the same build in a private game. One that is not yours: `rbx join {place}` only watches it"
     )
 }
 

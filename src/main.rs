@@ -448,7 +448,7 @@ fn goes_on(home: &Home, place: u64, named: bool) -> Result<Option<Now>, No> {
     let Some(now) = home.now()? else { return anew() };
     if now.to.is_some() && home.is_on() {
         return Err(busy(
-            "the owner has sent this account into a game by a link: take another test player",
+            "this account is in a game by `join`: no job runs there, only `shot`, `log` and `stop`. For a job take another test player",
         ));
     }
     let state = state(&now).0;
@@ -592,7 +592,7 @@ fn stop(home: &Home, any: bool) -> Done {
     Ok(Answer::short(Verdict::Ok, if on { "the game is closed" } else { "no game was open" }))
 }
 
-/// `rbx --as ID join LINK`: the owner sends an account into a game, his own or anybody's. No job runs there, and it stays until he ends it.
+/// `rbx --as ID join LINK`: the owner or an agent sends an account into a game, his own or anybody's. No job runs there, and it stays until he ends it.
 fn join(home: &mut Home, named: bool, link: &str) -> Done {
     let to = link::read(link).map_err(bad)?;
     let _one = if named {

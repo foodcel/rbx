@@ -937,7 +937,9 @@ fn follow(home: &Home, on: &Now, group: &Group) -> Result<(), No> {
                 }
                 l.game.as_ref()
             });
-            let rests = !by_him && (on.done || over == Some(on.call));
+            let rests = !by_him
+                && (on.done || over == Some(on.call))
+                && !wall::watched(home, &group.pids());
             quiet = if rests { quiet + 1 } else { 0 }; // about one look a second
             rest(group, quiet);
             // It stands still for about 0.1 s then: never while an agent measures its frames. Not before the log is read: a job could come and
@@ -1104,11 +1106,12 @@ pub mod tests {
             + &row(&format!("placeid:8, userid:{id}"));
         fs::write(roblox.join("logs/1_Player_before_last.log"), old).unwrap();
         sleep(Duration::from_millis(5));
+        let opened = now();
         let mut on = Now {
             token: "GGGGGGGG".into(),
             place: 4,
-            opened: now(),
-            last: now(),
+            opened,
+            last: opened,
             to: Some(To::Place(4)),
             shown: in_window(&home),
             ..Now::default()
@@ -1119,6 +1122,7 @@ pub mod tests {
             let end = Instant::now() + Duration::from_secs(10);
             play::joined(&home, &mut on, end).unwrap();
             assert!(on.done && on.log.is_some() && on.place == 4);
+            assert_eq!(on.opened, opened, "the page looks for his pictures under this number");
             win::on(SCREEN, || {
                 assert!(soon(&|| home.window().is_some_and(|w| win::has_size(w, None))), "hidden");
                 let ours = home.window().unwrap();
@@ -1254,6 +1258,14 @@ pub mod tests {
                     "still at full speed after WAIT"
                 );
                 assert!(!home.last().unwrap().unwrap().done, "the answer must stay unread");
+                // The owner looks at him: at full speed for as long, and slow again soon after
+                let watch = home.all.join("wall/watch");
+                fs::write(&watch, home.group().unwrap().pids()[0].to_string()).unwrap();
+                assert!(soon(&|| !home.group().unwrap().is_slow()), "slow while he is watched");
+                assert!(soon(&|| home.group().unwrap().is_slow()), "fast for ever");
+                fs::write(&watch, "1").unwrap();
+                sleep(Duration::from_millis(1500));
+                assert!(home.group().unwrap().is_slow(), "fast for somebody else");
                 on.call = 2;
                 home.save("now.json", &on).unwrap();
                 assert!(soon(&|| !home.group().unwrap().is_slow()), "slow on the next job");
