@@ -236,11 +236,13 @@ fn publish(
 ) -> Result<u64, String> {
     let universe = universe(ask, place).map_err(|e| e.1)?;
     let private = || {
-        let v = ask(&format!("/cloud/v2/universes/{universe}"), None).map_err(|e| e.1)?;
+        let v = ask(&format!("/cloud/v2/universes/{universe}"), None).map_err(|(_, e)| {
+            format!("nothing was sent: Roblox did not say whether the game is private, and only a private one gets a build. Try again. {e}")
+        })?;
         match v["visibility"].as_str() {
             Some("PRIVATE") => Ok(()),
             other => Err(format!(
-                "nothing was sent: the game must be private, and its visibility is {}. The helper never goes into a game that others can open",
+                "nothing was sent: the game must be private, and its visibility is {}. The build would come with the test helper, and everybody who plays would get it. Test it in a private game of its own; a release goes up without `rbx`",
                 other.unwrap_or("not said")
             )),
         }
@@ -363,7 +365,10 @@ mod tests {
                 Ok(match body {
                     Some(_) => json!({ "versionNumber": 12 }),
                     None if path.ends_with("/universe") => json!({ "universeId": 7 }),
-                    None => json!({ "visibility": looks.borrow_mut().next() }),
+                    None => match looks.borrow_mut().next() {
+                        Some("no answer") => return Err((503, "down".into())),
+                        said => json!({ "visibility": said }),
+                    },
                 })
             },
             5,
@@ -387,7 +392,15 @@ mod tests {
             [["PUBLIC", "PRIVATE"], ["private", "PRIVATE"], ["VISIBILITY_UNSPECIFIED", ""]]
         {
             let (done, calls) = asked(visible);
-            assert!(done.unwrap_err().contains("must be private") && calls.len() == 2, "{calls:?}");
+            let why = done.unwrap_err();
+            assert!(why.contains("must be private") && calls.len() == 2, "{calls:?}");
+            assert!(why.contains("Test it in a private game"), "it does not say what to do: {why}");
+        }
+        // Nobody can tell whether it is public: not a word goes there either
+        for visible in [["no answer", "PRIVATE"], ["PRIVATE", "no answer"]] {
+            let (done, calls) = asked(visible);
+            assert!(!calls.contains(&send.to_string()), "{calls:?}");
+            assert!(done.unwrap_err().contains("did not say whether the game is private"));
         }
         let (done, calls) = asked(["PRIVATE", "PUBLIC"]);
         assert!(done.is_err() && !calls.contains(&send.to_string()), "opened while it was packed");
