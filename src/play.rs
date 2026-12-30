@@ -701,7 +701,7 @@ fn gone(game: &log::Game) -> String {
 fn no_helper(place: u64) -> String {
     format!(
         "there is no helper in it. In a private game rbx {place} game.rbxl puts it up. A public game gets none, for real players would get it, too: \
-         test the same build in a private game"
+         test the same build in a private game. One that is not yours: `rbx join {place}` only watches it"
     )
 }
 

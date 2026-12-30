@@ -23,6 +23,8 @@ Parts run in order, the first error ends the job. Answered: `return`, `print`, t
 --@ stop  as the last line: closes the game, also after an error. Alone: at once, and ends a job that runs
 Any line may end with max=60s (default 30s, most 30m), try (its error ends nothing), measure (frame times).
 
+A game that is not yours, only to watch: rbx --as 2 join <placeId or link>, then rbx --as 2 shot C:/tmp/a.png, log, and stop, or it stays open. No keys, clicks or code there.
+
 A free test player plays. Several at once: rbx --as 1 ..., rbx --as 2 ... Who there is, and what they play: rbx accounts
 
 OK | FAIL your code or test | BAD the call, nothing ran | WAIT | BUSY try later | BROKEN Roblox failed | TICKET ask the owner: a sign-in (rbx login) or an age check
