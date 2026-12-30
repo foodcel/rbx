@@ -1238,6 +1238,18 @@ pub mod tests {
                 );
                 assert_eq!(page(&format!("jobs/{job}/call.json")).unwrap()["title"], "Place 9");
                 assert_eq!(wall::whose(&home, &format!("j{job}")).unwrap().player, Some(id));
+                // Its number changes, as that of one who came by a link: the pictures go along
+                let later = Now { opened: on.opened + 7, ..on.clone() };
+                home.save("now.json", &later).unwrap();
+                let there =
+                    || players().first().map(|p| p["job"].to_string()).filter(|n| *n != job);
+                let has = |n: String| home.all.join("wall/jobs").join(n).join("a.jpg").is_file();
+                assert!(
+                    soon(&|| there().is_some_and(has) && !its("").exists()),
+                    "no picture there"
+                );
+                home.save("now.json", &on).unwrap();
+                assert!(soon(&|| its("a.jpg").is_file()));
                 let measures = Now { text: "--@ client x() measure".into(), ..on.clone() };
                 home.save("now.json", &measures).unwrap();
                 assert!(soon(&|| players().first().is_some_and(|p| p["still"] == true)));

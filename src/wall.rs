@@ -141,19 +141,25 @@ pub fn tell(home: &Home, before: bool) -> bool {
 
 /// A picture of the game every 2 s until it `ends`, on the player's desktop.
 pub fn pictures(home: &Home, on: &Now, ends: Receiver<()>) {
-    let (dir, mut nth) = (dir(home, on), 0);
+    let (mut at, mut nth) = (dir(home, on), 0);
     while ends.recv_timeout(Duration::from_secs(2)) == Err(RecvTimeoutError::Timeout) {
         let Some(on) = home.load::<Now>("now.json").filter(|n| n.token == on.token) else {
             continue;
         };
+        // Who came by a link gets another number once he is in, and the page looks there
+        let new = dir(home, &on);
+        if new != at {
+            let _ = fs::remove_dir_all(std::mem::replace(&mut at, new));
+            nth = 0;
+        }
         // It costs the game a moment: never while an agent measures its frames
         if (on.done || !on.measures())
             && let Some(w) = home.window()
         {
-            nth += usize::from(picture(home, &on, w, &dir, nth).is_ok());
+            nth += usize::from(picture(home, &on, w, &at, nth).is_ok());
         }
     }
-    let _ = fs::remove_dir_all(dir);
+    let _ = fs::remove_dir_all(at);
 }
 
 /// The `nth` one. The page lays the newest over the one before, so there are two, in turns.
