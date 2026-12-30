@@ -20,9 +20,22 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 const EXE: &str = "chrome.exe";
-/// Who is signed in: the user id, or 0, and the name. `null`: Roblox did not say.
-const WHO: &str = r#"fetch("https://users.roblox.com/v1/users/authenticated", { credentials: "include", cache: "no-store" })
-    .then((r) => r.ok ? r.json() : { id: r.status === 401 ? 0 : null }).then((d) => [d.id, d.name])"#;
+/// Who is signed in: the user id, or 0, and the name. `null`: Roblox did not say, and what came instead. Asked once more then: 2 of 275 starts
+/// ended on one such answer (30 Dec 2026). Both questions and the second between them stay under the 20 s that `ask` waits.
+const WHO: &str = r#"(async () => {
+    const ask = async () => {
+        const r = await fetch("https://users.roblox.com/v1/users/authenticated", { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(8000) });
+        if (r.status === 401) return [0, ""];
+        if (!r.ok) return [null, "error " + r.status];
+        const d = await r.json();
+        return d.id > 0 ? [d.id, d.name] : [null, "no user id"];
+    };
+    const told = () => ask().catch(() => [null, "no answer"]);
+    const first = await told();
+    if (first[0] !== null) return first;
+    await new Promise((done) => setTimeout(done, 1000));
+    return told();
+})()"#;
 /// The ticket, or "": signed with the key that Roblox has tied the login to, as Roxtra's Join button does it.
 const TICKET: &str = include_str!("ticket.js");
 
@@ -223,19 +236,15 @@ pub fn login(home: &Home) -> Result<String, No> {
         win::soon(50, 100, closed);
     }
     win::enter(&home.desk())?;
-    let who = who(home, "", &group)?.1; // and its browser is closed again
+    let (_, who) = who(home, "", &group)?; // and its browser is closed again
     is_in(home, who)
 }
 
 /// The window is closed, and this is who Roblox says it was. The login goes to the folder of whoever it is, whatever account was meant.
-fn is_in(home: &Home, who: Option<(u64, String)>) -> Result<String, No> {
-    let (id, name) = match who {
-        None => return Err("Roblox did not say who is signed in: try again".into()),
-        Some((0, _)) => {
-            return Err(No(Verdict::Fail, "nobody has signed in in that window".into()));
-        }
-        Some(who) => who,
-    };
+fn is_in(home: &Home, (id, name): (u64, String)) -> Result<String, No> {
+    if id == 0 {
+        return Err(No(Verdict::Fail, "nobody has signed in in that window".into()));
+    }
     let from = home.path("browser");
     // The browser's last helpers let go of its files a moment after it
     let clear = |dir: &Path| {
@@ -295,14 +304,20 @@ fn card(home: &Home, what: impl FnOnce(&mut Card)) {
     let _ = home.save("card.json", &card);
 }
 
-/// Who is signed in in this account's browser, by Roblox's word: 0 is nobody, None is no word.
-fn who(home: &Home, token: &str, group: &Group) -> Result<(Browser, Option<(u64, String)>), No> {
+/// Who is signed in in this account's browser, by Roblox's word: 0 is nobody.
+fn who(home: &Home, token: &str, group: &Group) -> Result<(Browser, (u64, String)), No> {
     let end = Instant::now() + Duration::from_secs(60);
     let mut it = Browser::open(home, "https://www.roblox.com/home", (group, token), end)?;
     it.loaded("https://www.roblox.com")?;
-    let who = it.run(WHO)?;
-    let who = who[0].as_u64().map(|id| (id, words(&who[1])));
+    let who = signed_in(&mut it)?;
     Ok((it, who))
+}
+
+fn signed_in(it: &mut Browser) -> Result<(u64, String), No> {
+    let who = it.run(WHO)?;
+    let said = words(&who[1]);
+    let no = || format!("Roblox did not say who is signed in ({said}): try again");
+    Ok((who[0].as_u64().ok_or_else(no)?, said))
 }
 
 /// What opens the game. With a ticket: as that account, the way Roblox's own Play button does it.
@@ -424,10 +439,9 @@ fn ticket(home: &Home, to: To, token: &str, group: &Group) -> Result<(String, To
     }
     let (mut it, who) = who(home, token, group)?;
     let name = match who {
-        Some((who, name)) if who == id => name,
-        None => return Err("Roblox did not say who is signed in: try again".into()),
-        Some((0, _)) => return Err(again("this account is signed out")),
-        Some(_) => return Err(again("another account is signed in in this one's browser")),
+        (who, name) if who == id => name,
+        (0, _) => return Err(again("this account is signed out")),
+        _ => return Err(again("another account is signed in in this one's browser")),
     };
     let _ = std::fs::remove_file(home.path("signed-out"));
     let to = match &to {
@@ -645,13 +659,12 @@ window.right = async () => { // is the last request's signature good for exactly
             std::fs::write(h.path("browser/login"), whose).unwrap();
         };
         let has = |h: &Home| std::fs::read_to_string(h.path("browser/login")).ok();
-        let who = |h: &Home, name: &str| Some((h.player.unwrap(), name.to_string()));
+        let who = |h: &Home, name: &str| (h.player.unwrap(), name.to_string());
         let mark = |h: &Home| std::fs::write(h.path("signed-out"), "").unwrap();
 
-        // Nobody, or no word: the next window goes on with what is there
+        // Nobody: the next window goes on with what is there
         put(&new, "a");
-        assert_eq!(is_in(&new, Some((0, String::new()))).unwrap_err().0, Verdict::Fail);
-        assert_eq!(is_in(&new, None).unwrap_err().0, Verdict::Broken);
+        assert_eq!(is_in(&new, (0, String::new())).unwrap_err().0, Verdict::Fail);
         assert_eq!(has(&new).as_deref(), Some("a"));
         // A new one, whose number nobody had to know
         mark(&a);
@@ -692,7 +705,7 @@ window.right = async () => { // is the last request's signature good for exactly
         assert_eq!(has(&new).as_deref(), Some("c"));
         // The owner's main account
         std::fs::write(new.shared("config.json"), r#"{"mine": [99]}"#).unwrap();
-        assert!(is_in(&new, Some((99, "x".into()))).unwrap_err().1.contains("deleted"));
+        assert!(is_in(&new, (99, "x".into())).unwrap_err().1.contains("deleted"));
         assert!(has(&new).is_none() && !all.join("players/99").exists());
         std::fs::remove_dir_all(&all).unwrap();
     }
@@ -736,15 +749,39 @@ window.right = async () => { // is the last request's signature good for exactly
         assert_eq!(it.run(TICKET).unwrap(), "T".repeat(40));
         assert_eq!(it.run("asked.length === 3 && asked.every((a) => a[2] !== '')").unwrap(), true);
         assert_eq!(it.run("right()").unwrap(), true);
-        // Too many questions are no sign-out
-        for (status, who) in
-            [(200, json!(5)), (401, json!(0)), (429, json!(null)), (503, json!(null))]
-        {
-            let said = format!(
-                "fetch = async () => new Response('{{\"id\":5}}', {{ status: {status} }}); 1"
-            );
-            it.run(&said).unwrap();
-            assert_eq!(it.run(WHO).unwrap()[0], who, "{status}");
+        // Roblox's answers, one after the other: a status, or what an OK one says. One bad one is not the end of a start, and no sign-out
+        it.run(
+            r#"window.limit = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = (ms) => limit(ms / 100);
+            fetch = async (_, how) => {
+                const a = all[n++];
+                if (a === "none") throw 1;
+                if (a === "hangs") return new Promise((_, no) => how.signal?.addEventListener("abort", no));
+                return a > 0 ? new Response('{"id":5}', { status: a }) : new Response(JSON.stringify(a));
+            }; 1"#,
+        )
+        .unwrap();
+        for (answers, asked, who) in [
+            ("200", 1, Ok(5)),
+            ("401", 1, Ok(0)),
+            ("503, 200", 2, Ok(5)),
+            ("'none', 200", 2, Ok(5)),
+            ("'hangs', 200", 2, Ok(5)),
+            ("{ id: 0 }, 200", 2, Ok(5)),
+            ("429, 401", 2, Ok(0)),
+            ("503, 429", 2, Err("(error 429)")),
+            ("'none', 'hangs'", 2, Err("(no answer)")),
+            ("503, {}", 2, Err("(no user id)")),
+        ] {
+            it.run(&format!("all = [{answers}]; n = 0; 1")).unwrap();
+            match (signed_in(&mut it), who) {
+                (Ok((id, _)), Ok(who)) => assert_eq!(id, who, "{answers}"),
+                (Err(no), Err(why)) => {
+                    assert!(no.0 == Verdict::Broken && no.1.contains(why), "{answers}: {no:?}")
+                }
+                (said, _) => panic!("{answers}: {said:?}"),
+            }
+            assert_eq!(it.run("n").unwrap(), asked, "{answers}: how often it asked");
         }
         for (said, enters) in [
             (
