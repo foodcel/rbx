@@ -21,14 +21,14 @@ use std::time::{Duration, Instant};
 
 const EXE: &str = "chrome.exe";
 /// Who is signed in: the user id, or 0, and the name. `null`: Roblox did not say, and what came instead. Asked once more then: 2 of 275 starts
-/// ended on one such answer (30 Dec 2026).
+/// ended on one such answer (30 Dec 2026). Both questions and the second between them stay under the 20 s that `ask` waits.
 const WHO: &str = r#"(async () => {
     const ask = async () => {
-        const r = await fetch("https://users.roblox.com/v1/users/authenticated", { credentials: "include", cache: "no-store" });
+        const r = await fetch("https://users.roblox.com/v1/users/authenticated", { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (r.status === 401) return [0, ""];
         if (!r.ok) return [null, "error " + r.status];
         const d = await r.json();
-        return [d.id, d.name];
+        return d.id > 0 ? [d.id, d.name] : [null, "no user id"];
     };
     const told = () => ask().catch(() => [null, "no answer"]);
     const first = await told();
@@ -749,20 +749,31 @@ window.right = async () => { // is the last request's signature good for exactly
         assert_eq!(it.run(TICKET).unwrap(), "T".repeat(40));
         assert_eq!(it.run("asked.length === 3 && asked.every((a) => a[2] !== '')").unwrap(), true);
         assert_eq!(it.run("right()").unwrap(), true);
-        // Roblox's answers, one after the other; 0 is none at all. One bad one is not the end of a start, and no sign-out
-        for (answers, who) in [
-            ("200", Ok(5)),
-            ("401", Ok(0)),
-            ("503, 200", Ok(5)),
-            ("0, 200", Ok(5)),
-            ("429, 401", Ok(0)),
-            ("503, 429", Err("(error 429)")),
-            ("0, 0", Err("(no answer)")),
+        // Roblox's answers, one after the other: a status, or what an OK one says. One bad one is not the end of a start, and no sign-out
+        it.run(
+            r#"window.limit = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = (ms) => limit(ms / 100);
+            fetch = async (_, how) => {
+                const a = all[n++];
+                if (a === "none") throw 1;
+                if (a === "hangs") return new Promise((_, no) => how.signal?.addEventListener("abort", no));
+                return a > 0 ? new Response('{"id":5}', { status: a }) : new Response(JSON.stringify(a));
+            }; 1"#,
+        )
+        .unwrap();
+        for (answers, asked, who) in [
+            ("200", 1, Ok(5)),
+            ("401", 1, Ok(0)),
+            ("503, 200", 2, Ok(5)),
+            ("'none', 200", 2, Ok(5)),
+            ("'hangs', 200", 2, Ok(5)),
+            ("{ id: 0 }, 200", 2, Ok(5)),
+            ("429, 401", 2, Ok(0)),
+            ("503, 429", 2, Err("(error 429)")),
+            ("'none', 'hangs'", 2, Err("(no answer)")),
+            ("503, {}", 2, Err("(no user id)")),
         ] {
-            it.run(&format!(
-                "all = [{answers}]; fetch = async () => {{ const status = all.shift(); if (!status) throw 1; return new Response('{{\"id\":5}}', {{ status }}); }}; 1"
-            ))
-            .unwrap();
+            it.run(&format!("all = [{answers}]; n = 0; 1")).unwrap();
             match (signed_in(&mut it), who) {
                 (Ok((id, _)), Ok(who)) => assert_eq!(id, who, "{answers}"),
                 (Err(no), Err(why)) => {
@@ -770,11 +781,7 @@ window.right = async () => { // is the last request's signature good for exactly
                 }
                 (said, _) => panic!("{answers}: {said:?}"),
             }
-            assert_eq!(
-                it.run("all.length").unwrap(),
-                0,
-                "{answers}: asked too often, or not enough"
-            );
+            assert_eq!(it.run("n").unwrap(), asked, "{answers}: how often it asked");
         }
         for (said, enters) in [
             (
