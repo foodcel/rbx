@@ -98,6 +98,14 @@ pub fn paused(home: &Home) -> bool {
     folder(home).join("pause").exists()
 }
 
+/// The owner looks at one of these over the whole window of kit & rbx interface: it writes his pid each second.
+pub fn watched(home: &Home, pids: &[u32]) -> bool {
+    let file = folder(home).join("watch");
+    let age = fs::metadata(&file).and_then(|m| m.modified()).map(|at| at.elapsed());
+    age.is_ok_and(|age| age.is_ok_and(|age| age < Duration::from_secs(3)))
+        && fs::read_to_string(file).is_ok_and(|p| p.parse().is_ok_and(|p| pids.contains(&p)))
+}
+
 /// A host begins: what is left of one that was killed goes.
 pub fn begin(home: &Home) {
     let _ = fs::remove_dir_all(folder(home).join("jobs"));
