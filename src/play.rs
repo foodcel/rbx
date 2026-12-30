@@ -610,9 +610,7 @@ pub fn ready(home: &Home, now: &mut Now, end: Instant) -> Result<log::Hello, Sto
         }
         if joined.is_some_and(|at| clock().saturating_sub(at) > 60_000) {
             app::not_up(home, now.place);
-            return Err(dead(
-                "the game runs, and there is no helper in it: name the build in the call: rbx <placeId> game.rbxl",
-            ));
+            return Err(dead(format!("the game runs, and {}", no_helper(now.place))));
         }
         if Instant::now() > end {
             return Err(No(
@@ -675,7 +673,7 @@ fn other_build(home: &Home, now: &Now, place: u64, runs: &str) -> Result<(), Str
     if runs > up {
         app::not_up(home, place);
         return Err(format!(
-            "version {runs} is up, and not {up} that `rbx` put up: name the build to put it up again, or make the same call again to play what is up"
+            "version {runs} is up, and not {up} that `rbx` put up: make the same call again to play what is up, or, only in a private game, name the build to put it up again"
         ));
     }
     if runs < up {
@@ -692,11 +690,19 @@ fn gone(game: &log::Game) -> String {
         Some(at) => {
             format!("Roblox has left the game at {} UTC and did not come back", log::clock(at))
         }
-        None => format!(
-            "the game has teleported to place {0}, and there is no helper in it: rbx {0} game.rbxl puts it up, too",
-            game.place
-        ),
+        None => {
+            let place = game.place;
+            format!("the game has teleported to place {place}, and {}", no_helper(place))
+        }
     }
+}
+
+/// Never only "name the build": a public game takes none.
+fn no_helper(place: u64) -> String {
+    format!(
+        "there is no helper in it. In a private game rbx {place} game.rbxl puts it up. A public game gets none, for real players would get it, too: \
+         test the same build in a private game"
+    )
 }
 
 struct Run<'a> {
