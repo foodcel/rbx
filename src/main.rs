@@ -1565,7 +1565,7 @@ mod tests {
     #[test]
     fn stop_all_reaches_the_other_players() {
         let _turn = app::tests::my_turn(); // `stop all` sees the players of any other test, also of another copy
-        let all = std::env::temp_dir().join(format!("live-all-{}", std::process::id()));
+        let all = std::env::temp_dir().join(format!("live-gone-{}", std::process::id()));
         let own = Home { all: all.clone(), player: None };
         let pending = Home { all: all.clone(), player: Some(902) };
         std::fs::create_dir_all(pending.path("")).unwrap();
